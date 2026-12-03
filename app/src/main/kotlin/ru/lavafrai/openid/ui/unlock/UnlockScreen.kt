@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.rounded.R as Symbols
 import ru.lavafrai.openid.R
-import ru.lavafrai.openid.models.pin.SavedPinState
 import ru.lavafrai.openid.ui.ErrorRecovery
 import ru.lavafrai.openid.ui.PocketError
 import ru.lavafrai.openid.ui.PocketUiState
@@ -42,10 +41,9 @@ fun UnlockScreen(
     onSavedPin: () -> Unit,
     onMigrate: () -> Unit,
 ) {
-    val saved = (state.savedPin as? SavedPinState.Saved)?.takeIf { it.accountId == state.account?.accountId }
     val canSubmit = !state.busy && state.retrySeconds == 0
     var showPinHelp by remember { mutableStateOf(false) }
-    BackHandler(saved != null && manualEntry && !state.busy) {
+    BackHandler(state.biometricUnlockAvailable && manualEntry && !state.busy) {
         onPinChange("")
         onManualEntryChange(false)
     }
@@ -55,7 +53,7 @@ fun UnlockScreen(
             onRecoverError = onRecoverError,
             onPinChange = onPinChange,
             onSubmit = onSubmit,
-            onBiometric = onSavedPin.takeIf { saved != null },
+            onBiometric = onSavedPin.takeIf { state.biometricUnlockAvailable },
             onHelp = { showPinHelp = true },
         )
     } else {

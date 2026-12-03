@@ -292,9 +292,7 @@ class PocketController(
     }
 
     private fun useSavedPin() {
-        if (!canSubmit() || state.value.replaceSavedPin) return
-        val saved = state.value.savedPin as? SavedPinState.Saved ?: return
-        if (saved.accountId != state.value.account?.accountId) return
+        if (!canSubmit() || !state.value.biometricUnlockAvailable || state.value.destination != PocketDestination.UNLOCK) return
         startQr(PinSource.Saved(authentication.authenticator(AuthKind.BIOMETRIC)), false)
     }
 
@@ -359,7 +357,19 @@ class PocketController(
     }
 
     private fun selectPinProtection(protection: PinProtection) {
-        if (state.value.busy) return
+        val current = state.value
+        if (current.busy || current.pinProtection == protection ||
+            current.destination !in setOf(PocketDestination.SETUP, PocketDestination.SETTINGS)
+        ) return
+        runOperation(ErrorOperation.SETTINGS, ErrorRecovery.SELECT_BIOMETRIC) {
+            authentication.confirmBiometricSelection(protection)
+            if (state.value.destination == current.destination && state.value.account == current.account) {
+                updatePinSelection(protection)
+            }
+        }
+    }
+
+    private fun updatePinSelection(protection: PinProtection) {
         mutableState.update {
             when (it.destination) {
                 PocketDestination.SETUP -> it.copy(setupPinProtection = protection)
@@ -673,6 +683,7 @@ class PocketController(
                 refreshQr()
             }
 
+            ErrorRecovery.SELECT_BIOMETRIC -> selectPinProtection(PinProtection.BIOMETRIC)
             ErrorRecovery.SETTINGS -> applySettings()
 
             ErrorRecovery.DELETE -> askDelete()

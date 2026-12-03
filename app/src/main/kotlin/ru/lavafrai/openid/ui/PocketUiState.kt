@@ -28,12 +28,19 @@ enum class RootCheckState { IDLE, CHECKING, AVAILABLE, UNAVAILABLE }
 enum class AuthKind(@StringRes val titleRes: Int) {
     LEGACY_PROFILE_MIGRATION(R.string.auth_migration_title),
     BIOMETRIC(R.string.auth_pin_title),
+    TOKEN_UNLOCK(R.string.auth_unlock_title),
+    ENABLE_BIOMETRIC(R.string.auth_enable_title),
 }
 
 class AuthRequest(
     val kind: AuthKind,
-    val cipher: Cipher,
+    val cipher: Cipher?,
 ) {
+    fun acceptsResult(resultCipher: Cipher?): Boolean = when (kind) {
+        AuthKind.ENABLE_BIOMETRIC -> cipher == null && resultCipher == null
+        else -> cipher != null && resultCipher === cipher
+    }
+
     override fun toString(): String = "AuthRequest(kind=$kind, cipher=<redacted>)"
 }
 
@@ -77,6 +84,14 @@ data class PocketUiState(
     val confirmDelete: Boolean = false,
     val authPrompt: AuthRequest? = null,
 ) {
+    val biometricUnlockAvailable: Boolean get() = unlockPinProtection == PinProtection.BIOMETRIC &&
+        !replaceSavedPin && account != null &&
+        if (tokenProfile) {
+            tokenLockBiometricAvailable
+        } else {
+            (savedPin as? SavedPinState.Saved)?.accountId == account.accountId
+        }
+
     val editingImport: Boolean get() =
         destination == PocketDestination.METHOD || destination == PocketDestination.IMPORT ||
             destination == PocketDestination.ROOT_SOURCE || destination == PocketDestination.SETUP

@@ -572,6 +572,7 @@ class PocketController(
                     val biometricRequested = current.unlockPinProtection == PinProtection.BIOMETRIC
                     val biometric = save && biometricRequested &&
                         VaultAuthentication.unavailable(context, VaultProtection.BIOMETRIC) == null
+                    if (biometric) authentication.confirmBiometricSelection(current.unlockPinProtection)
                     val biometricReady = tokenLock.set(accountId, pin, biometric)
                     val protection = if (biometricReady) PinProtection.BIOMETRIC else PinProtection.NOT_SAVED
                     if (biometricRequested && !biometricReady) {
@@ -610,17 +611,14 @@ class PocketController(
     }
 
     private fun useSavedPin() {
-        if (!canSubmit() || state.value.replaceSavedPin) return
+        if (!canSubmit() || !state.value.biometricUnlockAvailable || state.value.destination != PocketDestination.UNLOCK) return
         if (state.value.tokenProfile) {
             useTokenLockBiometric()
             return
         }
-        val saved = state.value.savedPin as? SavedPinState.Saved ?: return
-        if (saved.accountId != state.value.account?.accountId) return
         startQr(PinSource.Saved(authentication.authenticator(AuthKind.BIOMETRIC)), false)
     }
 
-    /** Biometric success alone is the gate; the cipher's output is never used for anything. */
     private fun useTokenLockBiometric() {
         val accountId = state.value.account?.accountId ?: return
         if (!tokenLock.biometricEnabled(accountId)) return
@@ -638,7 +636,8 @@ class PocketController(
                 }
                 return@runOperation
             }
-            authentication.authenticator(AuthKind.BIOMETRIC).authenticate(cipher)
+            authentication.authenticator(AuthKind.TOKEN_UNLOCK).authenticate(cipher)
+            cipher.doFinal(byteArrayOf())
             currentCoroutineContext().ensureActive()
             openTokenQr()
         }
@@ -705,7 +704,19 @@ class PocketController(
     }
 
     private fun selectPinProtection(protection: PinProtection) {
-        if (state.value.busy) return
+        val current = state.value
+        if (current.busy || current.pinProtection == protection ||
+            current.destination !in setOf(PocketDestination.SETUP, PocketDestination.SETTINGS)
+        ) return
+        runOperation(ErrorOperation.SETTINGS, ErrorRecovery.SELECT_BIOMETRIC) {
+            authentication.confirmBiometricSelection(protection)
+            if (state.value.destination == current.destination && state.value.account == current.account) {
+                updatePinSelection(protection)
+            }
+        }
+    }
+
+    private fun updatePinSelection(protection: PinProtection) {
         mutableState.update {
             when (it.destination) {
                 PocketDestination.SETUP -> it.copy(setupPinProtection = protection)
@@ -1112,6 +1123,7 @@ class PocketController(
                 refreshQr()
             }
 
+            ErrorRecovery.SELECT_BIOMETRIC -> selectPinProtection(PinProtection.BIOMETRIC)
             ErrorRecovery.SETTINGS -> applySettings()
 
             ErrorRecovery.DELETE -> askDelete()

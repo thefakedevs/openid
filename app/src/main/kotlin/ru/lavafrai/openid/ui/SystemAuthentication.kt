@@ -50,7 +50,7 @@ fun SystemAuthentication(
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                             if (finished) return
                             finished = true
-                            if (result.cryptoObject?.cipher === request.cipher) {
+                            if (request.acceptsResult(result.cryptoObject?.cipher)) {
                                 dispatch(PocketAction.ConfirmAuth(request))
                             } else {
                                 dispatch(PocketAction.AuthFailed(request, AuthenticationFailure.NOT_AUTHENTICATED))
@@ -80,7 +80,11 @@ fun SystemAuthentication(
                 .setAllowedAuthenticators(allowed)
             if (allowed and DEVICE_CREDENTIAL == 0) info.setNegativeButtonText(cancel)
             try {
-                prompt.authenticate(info.build(), BiometricPrompt.CryptoObject(request.cipher))
+                if (request.kind == AuthKind.ENABLE_BIOMETRIC) {
+                    prompt.authenticate(info.build())
+                } else {
+                    prompt.authenticate(info.build(), BiometricPrompt.CryptoObject(checkNotNull(request.cipher)))
+                }
             } catch (failure: Exception) {
                 finished = true
                 dispatch(

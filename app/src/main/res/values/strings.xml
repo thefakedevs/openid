@@ -116,6 +116,8 @@
     <string name="loading_qr_generate">Получаем QR…</string>
     <string name="loading_qr_refresh">Обновляем QR…</string>
     <string name="auth_migration_title">Обновите хранилище профиля</string>
+    <string name="auth_enable_title">Подтвердите включение биометрии</string>
+    <string name="auth_unlock_title">Подтвердите вход в профиль</string>
     <string name="auth_pin_title">Подтвердите доступ к PIN Digital ID</string>
     <string name="auth_device_subtitle">Используйте отпечаток или PIN / пароль телефона</string>
     <string name="auth_biometric_subtitle">Используйте отпечаток или поддерживаемую биометрию</string>

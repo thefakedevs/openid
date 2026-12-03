@@ -30,6 +30,7 @@ enum class ErrorRecovery(@StringRes val labelRes: Int) {
     BIOMETRIC(R.string.recovery_biometric),
     UNLOCK(R.string.recovery_unlock),
     QR(R.string.recovery_qr),
+    SELECT_BIOMETRIC(R.string.action_retry),
     SETTINGS(R.string.recovery_settings),
     DELETE(R.string.recovery_delete),
     MIGRATION(R.string.recovery_migration),

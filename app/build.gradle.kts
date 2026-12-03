@@ -116,5 +116,7 @@ dependencies {
     implementation(libs.materialkolor)
     implementation(libs.material.symbols.rounded)
 
+    testImplementation("junit:junit:4.13.2")
+
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

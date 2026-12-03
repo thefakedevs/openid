@@ -3,6 +3,7 @@ package ru.lavafrai.openid.ui
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
@@ -105,10 +106,12 @@ class TokenProfileLock(
     /** Null means biometric unlock is unavailable right now (never set up, or the Keystore key was invalidated). */
     fun biometricCipher(accountId: Long): Cipher? {
         if (!biometricEnabled(accountId)) return null
-        return runCatching {
+        return try {
             val key = keystore.getKey(ALIAS, null) as? SecretKey ?: return null
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
-        }.getOrNull()
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            null
+        }
     }
 
     fun enableBiometric(accountId: Long): Boolean {

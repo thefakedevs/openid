@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.rounded.R as Symbols
 import ru.lavafrai.openid.R
 import ru.lavafrai.openid.models.pin.PinProtection
-import ru.lavafrai.openid.models.pin.SavedPinState
 import ru.lavafrai.openid.ui.ErrorRecovery
 import ru.lavafrai.openid.ui.PocketError
 import ru.lavafrai.openid.ui.PocketUiState
@@ -46,19 +45,17 @@ fun UnlockScreen(
     onSavedPin: () -> Unit,
     onMigrate: () -> Unit,
 ) {
-    val saved = (state.savedPin as? SavedPinState.Saved)?.takeIf { it.accountId == state.account?.accountId }
     val canSubmit = !state.busy && state.retrySeconds == 0
     var showPinHelp by remember { mutableStateOf(false) }
     // A token-profile account (root import that only captured a bare MAX token, see
     // ImportedDigitalId.tokenProfile) has no Digital ID PIN to protect it, so it is gated by
     // TokenProfileLock's own on-device PIN/biometric instead of the saved real one.
-    val biometricAvailable = if (state.tokenProfile) state.tokenLockBiometricAvailable else saved != null
-    BackHandler(biometricAvailable && manualEntry && !state.busy) {
+    BackHandler(state.biometricUnlockAvailable && manualEntry && !state.busy) {
         onPinChange("")
         onManualEntryChange(false)
     }
     if (state.tokenProfile && !state.accountMigrationRequired) {
-        if (manualEntry || !state.tokenLockBiometricAvailable) {
+        if (manualEntry || !state.biometricUnlockAvailable) {
             // Kept at a fixed position below the status area (see PinEntryLayout) instead of a flat
             // Column, so the keypad doesn't visibly jump up or down as the error card, heading or
             // countdown message above it appear, disappear or change length between attempts.
@@ -111,7 +108,7 @@ fun UnlockScreen(
                         state.pin,
                         onPinChange,
                         canSubmit,
-                        onBiometric = onSavedPin.takeIf { state.tokenLockBiometricAvailable },
+                        onBiometric = onSavedPin.takeIf { state.biometricUnlockAvailable },
                         keyMinHeight = if (compact) 56.dp else 64.dp,
                     )
                     PrimaryButton(
@@ -170,7 +167,7 @@ fun UnlockScreen(
             onRecoverError = onRecoverError,
             onPinChange = onPinChange,
             onSubmit = onSubmit,
-            onBiometric = onSavedPin.takeIf { saved != null },
+            onBiometric = onSavedPin.takeIf { state.biometricUnlockAvailable },
             onHelp = { showPinHelp = true },
         )
     } else {

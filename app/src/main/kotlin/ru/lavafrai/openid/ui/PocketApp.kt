@@ -55,7 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.composables.icons.materialsymbols.rounded.R as Symbols
 import ru.lavafrai.openid.R
-import ru.lavafrai.openid.models.pin.SavedPinState
 import ru.lavafrai.openid.navigation.PocketDestination
 import ru.lavafrai.openid.navigation.PocketNavigation
 import ru.lavafrai.openid.ui.components.ErrorCard
@@ -94,7 +93,11 @@ fun PocketApp(viewModel: PocketViewModel) {
     DisposableEffect(owner, controller) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) controller.onForeground()
-            if (event == Lifecycle.Event.ON_STOP && controller.state.value.authPrompt == null) controller.onBackground()
+            if (event == Lifecycle.Event.ON_STOP &&
+                controller.state.value.authPrompt?.kind != AuthKind.LEGACY_PROFILE_MIGRATION
+            ) {
+                controller.onBackground()
+            }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
@@ -146,10 +149,8 @@ internal fun PocketContent(
     state: PocketUiState,
     dispatch: (PocketAction) -> Unit,
 ) {
-    val savedPinAccountId = (state.savedPin as? SavedPinState.Saved)
-        ?.takeIf { it.accountId == state.account?.accountId }?.accountId
-    var manualPinEntry by remember(state.destination, savedPinAccountId) {
-        mutableStateOf(savedPinAccountId == null)
+    var manualPinEntry by remember(state.destination, state.account?.accountId, state.biometricUnlockAvailable) {
+        mutableStateOf(!state.biometricUnlockAvailable)
     }
     val alignUnlockToBottom = state.destination == PocketDestination.UNLOCK && !state.accountMigrationRequired
     val pinEntry = alignUnlockToBottom && manualPinEntry
